@@ -1,0 +1,44 @@
+# 미니 PC의 Prometheus가 데스크탑에서 도는 Spring 앱들을 스크랩하는 설정
+# 192.168.50.9 데스크탑의 실제 IP (공유기에서 고정 할당 완료)
+# 데스크탑 Windows 방화벽에서 8080~8086 인바운드 허용이 필요합니다.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+
+  - job_name: 'gateway-server'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8080']
+
+  - job_name: 'user-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8081']
+
+  - job_name: 'program-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8082']
+
+  - job_name: 'booking-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8083']
+
+  - job_name: 'payment-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8084']
+
+  - job_name: 'queue-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8085']
+
+  - job_name: 'venue-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['192.168.50.9:8086']

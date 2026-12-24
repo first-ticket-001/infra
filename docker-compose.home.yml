@@ -1,0 +1,60 @@
+# ============================================================
+# 미니 PC(홈서버)용 Compose 파일
+# ============================================================
+#
+# [역할 분리]
+#   미니 PC : 인프라만 실행 (Postgres, Redis, Kafka, Keycloak, 모니터링)
+#   데스크탑 : Config, Eureka, Gateway, 도메인 서비스 실행
+#   → 데스크탑의 앱들이 LAN을 통해 미니 PC의 인프라에 접속하는 구조
+#
+# [실행 방법 - 미니 PC에서]
+#   docker compose -f docker-compose.yml -f docker-compose.home.yml \
+#     --env-file .env.home up -d
+#
+# [prod.yml(AWS)과의 차이]
+#   - RDS 대신 로컬 postgresql 컨테이너 사용
+#   - Keycloak도 같은 postgresql 컨테이너를 DB로 사용
+#   - Prometheus는 ECS 타깃 파일 대신 데스크탑 IP를 직접 스크랩
+# ============================================================
+
+services:
+  keycloak:
+    # 운영 모드 + PostgreSQL 연동 (재시작해도 realm/유저 데이터 유지)
+    command: start --import-realm
+    environment:
+      KC_DB: postgres
+      # 같은 Docker 네트워크 안이라 컨테이너 이름(postgresql)으로 접속
+      KC_DB_URL: jdbc:postgresql://postgresql:5432/${POSTGRES_DB}
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # 홈 LAN 안에서 HTTP로 사용 (외부 공개 시에는 HTTPS 리버스 프록시 필요)
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    volumes:
+      # 로컬 개발과 같은 realm 사용 → user-client secret이 고정값이라
+      # 데스크탑 앱 설정을 바꾸지 않아도 됨
+      - ./keycloak/realm-export-local.json:/opt/keycloak/data/import/realm-export.json
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+  prometheus:
+    volumes:
+      # 데스크탑에서 도는 앱들을 스크랩하는 설정으로 교체
+      - ./monitoring/prometheus/prometheus-home.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  # 부하테스트는 홈서버에서 사용하지 않음 (필요할 때만 profiles 제거)
+  ngrinder-controller:
+    profiles:
+      - donotstart
+
+  ngrinder-agent:
+    profiles:
+      - donotstart
