@@ -46,20 +46,20 @@ services:
     container_name: first-ticket-kafka
     restart: on-failure:3
     ports:
-      - "${KAFKA_PORT:-9092}:9092"
-      - "29092:29092"
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      - "${KAFKA_PORT:-9092}:9092" # 내부용 : 도커 네트워크 안에서 컨테이너끼리 통신할 때 사용 // kafka-ui 같은 다른 서비스 컨테이너에서 kafka 접근시 사용
+      - "29092:29092" # 외부용 // Docker 밖(로컬 개발 환경, EC2 외부)에서 접근할 때 사용
+    environment: # ZooKeeper 없이 Kafka 혼자 돌아가는 KRaft 모드용 설정
+      KAFKA_NODE_ID: 1 # 노드 번호
+      KAFKA_PROCESS_ROLES: broker,controller #메시지를 처리하는 broker와 클러스터를 관리하는 controller 역할을 한 노드가 동시에 맡음
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093 # controller 투표에 참여하는 노드 목록 (1번 노드, kafka:9093_KRaft controller전용 포트 -> 리스너에서 열어둔 포트)->controller들이 kafka:9093으로 접속함
       KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://${KAFKA_EXTERNAL_HOST:-localhost}:29092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER # 리스너 중 controller 통신에 쓸 리스너
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1 # consumer offset을 저장하는 내부 토픽의 복제본 수. 지금 설정상 브로커가 1대라 1이어야함
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true" # 없는 토픽에 메세지를 보내면 토픽을 자동으로 만듦
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk" # KRaft 저장소를 처음 만들 때 쓰는 클러스터 고유ID (KAFKA_ 접두어 없이 이미지가 따로 읽음) <- 그냥 임의의 16바이트 uuid를 base64url로 인코딩한거
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -95,7 +95,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_HEALTH_ENABLED: "true"
     volumes:
-      - keycloak-data:/opt/keycloak/data
+      - keycloak-data:/opt/keycloak/data # 컨테이너 안 경로를 볼륨에 연결
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
     networks:
